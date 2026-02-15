@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Photobooth Tết Bính Ngọ 2026</title>
+    <style>
+        :root { --primary: #e74c3c; --bg: #1e272e; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: white; display: flex; flex-direction: column; align-items: center; padding: 20px; margin: 0; }
+        .main-layout { display: flex; gap: 40px; flex-wrap: wrap; justify-content: center; align-items: flex-start; margin-top: 20px; }
+        .camera-container { position: relative; width: 540px; height: 320px; background: #000; border: 4px solid #c0392b; border-radius: 10px; overflow: hidden; }
+        video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+        #countdown { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 100px; font-weight: bold; z-index: 10; color: #f1c40f; text-shadow: 0 0 20px rgba(0,0,0,0.5); }
+        .strip-view { position: relative; width: 270px; height: 480px; background: #fff; box-shadow: 0 10px 30px rgba(0,0,0,0.5); overflow: hidden; }
+        .photo-slots { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        .slot { position: absolute; left: 0; width: 100%; height: 33.33%; overflow: hidden; }
+        .slot img { width: 100%; height: 100%; object-fit: cover; }
+        #slot-0 { top: 0%; } #slot-1 { top: 33.33%; } #slot-2 { top: 66.66%; }
+        #strip-frame-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; background-size: 100% 100%; background-repeat: no-repeat; }
+        .controls { margin-top: 30px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+        button { padding: 12px 35px; border: none; border-radius: 50px; cursor: pointer; font-weight: bold; font-size: 16px; transition: 0.3s; }
+        #btn-start { background: var(--primary); color: white; }
+        #btn-download { background: #27ae60; color: white; display: none; }
+        #status { font-style: italic; color: #bdc3c7; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+    <h1 style="color: #f1c40f; margin-bottom: 5px;">🧧 MÃ ĐÁO THÀNH CÔNG 2026 🧧</h1>
+    <div style="color: #a4b0be; margin-bottom: 20px;">Designed by BVNTT</div>
+
+    <div class="main-layout">
+        <div class="camera-container">
+            <video id="video" autoplay playsinline muted></video>
+            <div id="countdown"></div>
+        </div>
+
+        <div class="strip-view">
+            <div class="photo-slots">
+                <div class="slot" id="slot-0"></div>
+                <div class="slot" id="slot-1"></div>
+                <div class="slot" id="slot-2"></div>
+            </div>
+            <div id="strip-frame-overlay"></div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button id="btn-start">BẮT ĐẦU CHỤP (3 TẤM)</button>
+        <button id="btn-download">TẢI DẢI ẢNH FULL HD</button>
+        <div id="status">Vui lòng cấp quyền camera...</div>
+    </div>
+
+    <canvas id="final-canvas" width="1080" height="1920" style="display:none;"></canvas>
+
+<script>
+    const video = document.getElementById('video');
+    const btnStart = document.getElementById('btn-start');
+    const btnDownload = document.getElementById('btn-download');
+    const countdownEl = document.getElementById('countdown');
+    const statusMsg = document.getElementById('status');
+    const frameOverlay = document.getElementById('strip-frame-overlay');
+    
+    let capturedPhotos = [];
+    const FRAME_URL = 'Frame.png';
+    let frameImage = new Image();
+
+    // 1. Tải khung ảnh thông minh hơn
+    frameImage.onload = () => {
+        frameOverlay.style.backgroundImage = `url('${FRAME_URL}')`;
+        statusMsg.innerText = "Sẵn sàng chụp ảnh!";
+        console.log("✅ Frame loaded");
+    };
+    frameImage.onerror = () => {
+        statusMsg.innerText = "⚠️ Lỗi: Không thấy file Frame.png!";
+        alert("Bạn cần để file Frame.png trong cùng thư mục với file HTML.");
+    };
+    frameImage.src = FRAME_URL;
+
+    // 2. Mở Camera
+    navigator.mediaDevices.getUserMedia({ 
+        video: { width: { ideal: 1280 }, height: { ideal: 720 }, aspectRatio: 1.6875 } 
+    }).then(s => {
+        video.srcObject = s;
+    }).catch(e => {
+        statusMsg.innerText = "❌ Lỗi truy cập Camera!";
+    });
+
+    // 3. Quy trình chụp ảnh
+    async function startSession() {
+        capturedPhotos = [];
+        btnStart.disabled = true;
+        btnDownload.style.display = 'none';
+        
+        for(let i=0; i<3; i++) document.getElementById(`slot-${i}`).innerHTML = '';
+
+        for (let i = 0; i < 3; i++) {
+            statusMsg.innerText = `Chuẩn bị ảnh ${i+1}/3...`;
+            for (let c = 3; c > 0; c--) {
+                countdownEl.innerText = c;
+                await new Promise(r => setTimeout(r, 1000));
+            }
+            countdownEl.innerText = "";
+            
+            const data = captureFrame();
+            capturedPhotos.push(data);
+            
+            const img = document.createElement('img');
+            img.src = data;
+            document.getElementById(`slot-${i}`).appendChild(img);
+        }
+
+        statusMsg.innerText = "Đã xong! Bạn có thể tải ảnh về.";
+        btnStart.disabled = false;
+        btnDownload.style.display = 'block';
+    }
+
+    // 4. Hàm Chụp Frame từ Video
+    function captureFrame() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1080; 
+        canvas.height = 640;
+        const ctx = canvas.getContext('2d');
+        
+        const vW = video.videoWidth;
+        const vH = video.videoHeight;
+        
+        // Tính toán Crop Center
+        const targetRatio = 1080 / 640;
+        let sW, sH, sx, sy;
+
+        if ((vW / vH) > targetRatio) {
+            sH = vH;
+            sW = vH * targetRatio;
+            sx = (vW - sW) / 2;
+            sy = 0;
+        } else {
+            sW = vW;
+            sH = vW / targetRatio;
+            sx = 0;
+            sy = (vH - sH) / 2;
+        }
+        
+        ctx.translate(1080, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(video, sx, sy, sW, sH, 0, 0, 1080, 640);
+        
+        return canvas.toDataURL('image/png');
+    }
+
+    // 5. Hàm Tải Ảnh (Fix lỗi chính)
+    async function renderFinalCanvas() {
+        try {
+            statusMsg.innerText = "Đang tạo file ảnh...";
+            btnDownload.disabled = true;
+            
+            const canvas = document.getElementById('final-canvas');
+            const ctx = canvas.getContext('2d');
+
+            // Xóa canvas cũ
+            ctx.clearRect(0, 0, 1080, 1920);
+            ctx.fillStyle = "white";
+            ctx.fillRect(0, 0, 1080, 1920);
+
+            // Vẽ 3 tấm ảnh đã chụp
+            for (let i = 0; i < capturedPhotos.length; i++) {
+                const img = await new Promise((resolve) => {
+                    const tempImg = new Image();
+                    tempImg.onload = () => resolve(tempImg);
+                    tempImg.src = capturedPhotos[i];
+                });
+                ctx.drawImage(img, 0, i * 640, 1080, 640);
+            }
+
+            // Vẽ khung đè lên
+            if (frameImage.complete && frameImage.naturalWidth !== 0) {
+                ctx.drawImage(frameImage, 0, 0, 1080, 1920);
+            } else {
+                throw new Error("Khung ảnh chưa sẵn sàng!");
+            }
+
+            // Xuất file
+            const dataUrl = canvas.toDataURL('image/png');
+            const link = document.createElement('a');
+            link.href = dataUrl;
+            link.download = 'Tet_BinhNgo_2026.png';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            
+            statusMsg.innerText = "✅ Đã tải về thành công!";
+        } catch (error) {
+            console.error(error);
+            alert("Lỗi: " + error.message);
+        } finally {
+            btnDownload.disabled = false;
+        }
+    }
+
+    btnStart.onclick = startSession;
+    btnDownload.onclick = renderFinalCanvas;
+</script>
+</body>
+</html>
